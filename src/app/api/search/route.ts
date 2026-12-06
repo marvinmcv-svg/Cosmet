@@ -6,5 +6,6 @@ export async function GET(req: Request) {
   const q = url.searchParams.get("q") ?? "";
   const limit = Math.min(48, Number(url.searchParams.get("limit") ?? 12));
   const items = search({ q }).slice(0, limit).map(summary);
-  return NextResponse.json({ items });
+  // The catalog is static, so identical searches can be answered by the CDN.
+  return NextResponse.json({ items }, { headers: { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" } });
 }

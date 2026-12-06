@@ -37,7 +37,7 @@ export default function ProductCard({ p, priority = false, tone = "mist" }: { p:
           </svg>
         </button>
       </Tilt>
-      <Link href={`/producto/${p.slug}`} className="mt-4 block px-1">
+      <Link href={`/producto/${p.slug}`} prefetch={false} className="mt-4 block px-1">
         <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-smoke">{p.brand}</p>
         <p className="mt-1 line-clamp-2 text-[15px] font-medium leading-snug text-graphite">{p.name}</p>
         {p.short && <p className="mt-0.5 line-clamp-1 text-[13px] text-smoke">{p.short}</p>}

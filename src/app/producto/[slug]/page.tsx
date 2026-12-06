@@ -10,6 +10,14 @@ import { ALL_CATEGORIES } from "@/lib/taxonomy";
 
 type Props = { params: Promise<{ slug: string }> };
 
+// Render each product page once on first visit, then serve it from the CDN
+// cache instead of running a server function on every hit (and on every
+// <Link> prefetch from product grids). The catalog is a static JSON file.
+export const revalidate = 86400;
+export function generateStaticParams() {
+  return [];
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const p = getProduct(slug);

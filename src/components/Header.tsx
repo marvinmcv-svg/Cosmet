@@ -9,6 +9,7 @@ import { money } from "@/lib/format";
 import type { ProductSummary } from "@/lib/types";
 import { getLenis } from "./SmoothScroll";
 import { useMounted } from "@/lib/useMounted";
+import { canonicalShopPath } from "@/lib/crawl-guard";
 
 type Menu = { label: string; href: string; group?: string; cols?: { title: string; links: { label: string; href: string }[] }[] };
 
@@ -169,6 +170,8 @@ export default function Header() {
                 <li key={m.label} onMouseEnter={() => setActive(m.cols ? i : null)}>
                   <Link
                     href={m.href}
+                    prefetch={false}
+                    rel={m.href.includes("?") ? "nofollow" : undefined}
                     className={`py-4 opacity-80 transition-opacity hover:opacity-100 ${!m.href.includes("?") && pathname.startsWith(m.href) ? "opacity-100 font-medium" : ""}`}
                   >
                     {m.label}
@@ -221,7 +224,7 @@ export default function Header() {
                     <ul className={ci === 0 ? "space-y-2" : "space-y-2.5"}>
                       {c.links.map((l, li) => (
                         <li key={l.href} style={{ animation: `menuIn .5s ${li * 0.03}s both cubic-bezier(.16,1,.3,1)` }}>
-                          <Link href={l.href} className={`${ci === 0 ? "text-2xl font-semibold tracking-tight" : "text-[13px] font-medium"} hover:opacity-60 transition-opacity`}>
+                          <Link href={l.href} prefetch={false} rel={l.href.includes("?") ? "nofollow" : undefined} className={`${ci === 0 ? "text-2xl font-semibold tracking-tight" : "text-[13px] font-medium"} hover:opacity-60 transition-opacity`}>
                             {l.label}
                           </Link>
                         </li>
@@ -252,7 +255,7 @@ export default function Header() {
         <ul className="space-y-3">
           {[...MENUS, { label: "Trending", href: "/trending" }, { label: "Favoritos", href: "/favoritos" }, { label: "Nosotros", href: "/nosotros" }, { label: "Ayuda", href: "/ayuda" }].map((m, i) => (
             <li key={m.label} style={{ transitionDelay: `${i * 40}ms` }}>
-              <Link href={m.href} className="text-3xl font-semibold tracking-tight">
+              <Link href={m.href} prefetch={false} rel={m.href.includes("?") ? "nofollow" : undefined} className="text-3xl font-semibold tracking-tight">
                 {m.label}
               </Link>
             </li>
@@ -277,7 +280,7 @@ export default function Header() {
             className="mx-auto max-w-[760px] px-6 pt-16"
             onSubmit={(e) => {
               e.preventDefault();
-              if (q.trim()) router.push(`/tienda?q=${encodeURIComponent(q.trim())}`);
+              if (q.trim()) router.push(canonicalShopPath("/tienda", { q: q.trim() }));
             }}
           >
             <div className="flex items-center gap-4 border-b border-black/10 pb-4">
@@ -311,7 +314,7 @@ export default function Header() {
               <ul className="pt-6 divide-y divide-black/5">
                 {visibleResults.map((p) => (
                   <li key={p.slug}>
-                    <Link href={`/producto/${p.slug}`} className="flex items-center gap-4 py-3 group">
+                    <Link href={`/producto/${p.slug}`} prefetch={false} className="flex items-center gap-4 py-3 group">
                       <span className="h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-white">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={p.img} alt="" className="h-full w-full object-contain" />

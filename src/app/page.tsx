@@ -88,7 +88,7 @@ export default function Home() {
           ))}
         </Reveal>
         <div className="mt-14 text-center">
-          <Link href="/tienda?orden=nuevo" className="btn btn-dark">
+          <Link href="/tienda?orden=nuevo" prefetch={false} rel="nofollow" className="btn btn-dark">
             Ver todas las novedades
           </Link>
         </div>
@@ -207,7 +207,7 @@ export default function Home() {
       <section className="bg-mist px-6 py-28" data-nav="light">
         <div className="mx-auto grid max-w-[1300px] gap-5 lg:grid-cols-[1fr_1.2fr]">
           <Reveal>
-            <Link href="/tienda?ofertas=1" className="group relative block h-full min-h-[520px] overflow-hidden rounded-[28px] bg-white">
+            <Link href="/tienda?ofertas=1" prefetch={false} rel="nofollow" className="group relative block h-full min-h-[520px] overflow-hidden rounded-[28px] bg-white">
               <Parallax className="absolute inset-0" speed={0.08}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/media/banners/descuento.jpg" alt="Hasta 50% off en productos seleccionados" className="h-full w-full scale-110 object-cover" loading="lazy" />
@@ -224,7 +224,7 @@ export default function Home() {
                 <ProductCard key={p.slug} p={p} />
               ))}
             </div>
-            <Link href="/tienda?ofertas=1" className="link-arrow mt-8 text-ink">
+            <Link href="/tienda?ofertas=1" prefetch={false} rel="nofollow" className="link-arrow mt-8 text-ink">
               Ver todas las ofertas
             </Link>
           </div>

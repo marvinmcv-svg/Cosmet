@@ -27,14 +27,14 @@ export default function CartPage() {
             <ul className="mt-12 divide-y divide-black/10 border-y border-black/10">
               {lines.map((l) => (
                 <li key={l.key} className="flex gap-6 py-8">
-                  <Link href={`/producto/${l.slug}`} className="h-36 w-32 shrink-0 rounded-2xl bg-mist p-3">
+                  <Link href={`/producto/${l.slug}`} prefetch={false} className="h-36 w-32 shrink-0 rounded-2xl bg-mist p-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={l.img} alt="" className="img-product h-full w-full object-contain" />
                   </Link>
                   <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:justify-between">
                     <div>
                       <p className="text-[12px] uppercase tracking-[0.14em] text-smoke">{l.brand}</p>
-                      <Link href={`/producto/${l.slug}`} className="text-xl font-semibold tracking-tight hover:underline">
+                      <Link href={`/producto/${l.slug}`} prefetch={false} className="text-xl font-semibold tracking-tight hover:underline">
                         {l.name}
                       </Link>
                       {l.variant && <p className="text-smoke">{l.variant}</p>}

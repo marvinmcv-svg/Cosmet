@@ -6,8 +6,28 @@ import { norm } from "@/lib/catalog";
 import { STORES, CONTACT } from "@/lib/info";
 import { FACETS } from "@/lib/facets";
 import type { ProductSummary } from "@/lib/types";
+import { PRIVATE_NO_STORE } from "@/lib/cdn-cache";
+import {
+  clientIp,
+  consumeIpLimit,
+  estimateRequestUsd,
+  limitConfig,
+  memoryAllow,
+  redisCredentials,
+  releaseModelBudget,
+  reserveModelBudget,
+  usageUsd,
+} from "@/lib/chat-limit";
 
-export const maxDuration = 60;
+export const maxDuration = 30;
+
+const MAX_BODY_BYTES = 8_000;
+const MAX_MESSAGES = 6;
+const MAX_MESSAGE_CHARS = 500;
+const MAX_TOTAL_CHARS = 2_000;
+const MODEL = "claude-haiku-5-5";
+const MAX_TOKENS = 800;
+const MAX_TOOL_TURNS = 2;
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
@@ -78,7 +98,7 @@ function runTool(name: string, input: Record<string, unknown>, found: Map<string
       max: typeof input.max_price === "number" ? input.max_price : undefined,
       sale: input.on_sale === true || undefined,
       facets: Object.fromEntries(["para", "familia", "piel", "necesidad"].filter((k) => typeof input[k] === "string").map((k) => [k, input[k] as string])),
-    }).slice(0, 8);
+    }).slice(0, 6);
     res.forEach((p) => found.set(p.slug, summary(p)));
     if (!res.length) return "Sin resultados. Prueba con otras palabras clave o sin filtros.";
     return JSON.stringify(
@@ -95,7 +115,7 @@ function runTool(name: string, input: Record<string, unknown>, found: Map<string
       tipo: p.short,
       precio: p.price,
       precio_anterior: p.old ?? null,
-      descripcion: p.desc?.slice(0, 2500) ?? null,
+      descripcion: p.desc?.slice(0, 800) ?? null,
       opciones: p.option ? { [p.option.label]: p.option.values.map((v) => `${v.label}: $${v.price}${v.available ? "" : " (agotado)"}`) } : null,
       atributos: p.attrs,
     });
@@ -108,19 +128,18 @@ async function claudeReply(history: ChatMessage[]) {
   const found = new Map<string, ProductSummary>();
   const messages: Anthropic.Beta.BetaMessageParam[] = history.map((m) => ({ role: m.role, content: m.content }));
 
-  for (let i = 0; i < 5; i++) {
+  let spent = 0;
+  for (let i = 0; i < MAX_TOOL_TURNS; i++) {
     const res = await client.beta.messages.create({
-      model: "claude-opus-5-5",
-      max_tokens: 4000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "low" },
+      model: MODEL,
+      max_tokens: MAX_TOKENS,
       system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
       tools: TOOLS,
       messages,
     });
+    spent += usageUsd(res.usage, limitConfig());
     if (res.stop_reason === "refusal") {
-      return { reply: `Lo siento, no puedo ayudarte con eso. Para cualquier consulta escríbenos al WhatsApp ${CONTACT.whatsapp}.`, products: [] };
+      return { reply: `Lo siento, no puedo ayudarte con eso. Para cualquier consulta escríbenos al WhatsApp ${CONTACT.whatsapp}.`, products: [], spent };
     }
     messages.push({ role: "assistant", content: res.content });
     const uses = res.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
@@ -131,14 +150,63 @@ async function claudeReply(history: ChatMessage[]) {
         .join("\n")
         .trim();
       const mentioned = [...found.values()].filter((p) => norm(text).includes(norm(p.name).slice(0, 18)));
-      return { reply: text, products: (mentioned.length ? mentioned : [...found.values()]).slice(0, 6) };
+      return { reply: text, products: (mentioned.length ? mentioned : [...found.values()]).slice(0, 6), spent };
     }
     messages.push({
       role: "user",
       content: uses.map((u) => ({ type: "tool_result" as const, tool_use_id: u.id, content: runTool(u.name, u.input as Record<string, unknown>, found) })),
     });
   }
-  return { reply: "¿Podrías darme un poco más de detalle sobre lo que buscas?", products: [...found.values()].slice(0, 6) };
+  return { reply: "¿Podrías darme un poco más de detalle sobre lo que buscas?", products: [...found.values()].slice(0, 6), spent };
+}
+
+function json(body: unknown, status = 200) {
+  return NextResponse.json(body, { status, headers: { "Cache-Control": PRIVATE_NO_STORE } });
+}
+
+async function readBody(req: Request): Promise<string | null> {
+  const declared = Number(req.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return null;
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const buf = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    buf.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(buf);
+}
+
+function capHistory(messages: ChatMessage[] | undefined): ChatMessage[] {
+  const list = Array.isArray(messages) ? messages : [];
+  const trimmed = list
+    .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
+    .slice(-MAX_MESSAGES)
+    .map((m) => ({ role: m.role, content: m.content.trim().slice(0, MAX_MESSAGE_CHARS) }));
+  while (trimmed.length && trimmed[0].role !== "user") trimmed.shift();
+  let total = trimmed.reduce((n, m) => n + m.content.length, 0);
+  while (trimmed.length > 1 && total > MAX_TOTAL_CHARS) {
+    const removed = trimmed.shift();
+    total -= removed?.content.length ?? 0;
+    while (trimmed.length && trimmed[0].role !== "user") {
+      const extra = trimmed.shift();
+      total -= extra?.content.length ?? 0;
+    }
+  }
+  return trimmed;
 }
 
 /** Grounded fallback when no API key is configured: answers from FAQ + catalog search. */
@@ -197,22 +265,59 @@ function localReply(history: ChatMessage[]) {
   };
 }
 
+const RATE_LIMIT_REPLY = "Recibimos demasiadas consultas. Espera un momento e inténtalo de nuevo, o escríbenos al WhatsApp +591 650 67663.";
+
 export async function POST(req: Request) {
-  const body = (await req.json().catch(() => null)) as { messages?: ChatMessage[] } | null;
-  const history = (body?.messages ?? [])
-    .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
-    .slice(-12)
-    .map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }));
-  if (!history.length || history[0].role !== "user") return NextResponse.json({ error: "Mensaje vacío" }, { status: 400 });
+  const raw = await readBody(req);
+  if (raw === null) return json({ reply: "El mensaje es demasiado largo.", products: [] }, 413);
+  let parsed: { messages?: ChatMessage[] } | null = null;
+  try {
+    parsed = raw ? (JSON.parse(raw) as { messages?: ChatMessage[] }) : null;
+  } catch {
+    return json({ error: "Mensaje vacío" }, 400);
+  }
+  const history = capHistory(parsed && typeof parsed === "object" ? (parsed.messages ?? []) : []);
+  if (!history.length || history[history.length - 1].role !== "user") return json({ error: "Mensaje vacío" }, 400);
+
+  const ip = clientIp(req.headers);
+  const shared = redisCredentials();
+  if (!shared) {
+    if (!memoryAllow(ip)) return json({ reply: RATE_LIMIT_REPLY, products: [] }, 429);
+    return json({ ...localReply(history), mode: "local" });
+  }
+
+  try {
+    const ipLimit = await consumeIpLimit(ip);
+    if (ipLimit !== "ok") return json({ reply: RATE_LIMIT_REPLY, products: [] }, 429);
+  } catch (err) {
+    console.error("chat rate limit unavailable", err instanceof Error ? err.message : "error");
+    if (!memoryAllow(ip)) return json({ reply: RATE_LIMIT_REPLY, products: [] }, 429);
+    return json({ ...localReply(history), mode: "local" });
+  }
 
   const hasKey = Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
-  if (hasKey) {
-    try {
-      return NextResponse.json({ ...(await claudeReply(history)), mode: "ai" });
-    } catch (err) {
-      if (err instanceof Anthropic.APIError) console.error("Claude API error", err.status, err.message);
-      else console.error(err);
+  if (!hasKey) return json({ ...localReply(history), mode: "local" });
+
+  const prices = limitConfig();
+  const reserveUsd = estimateRequestUsd(SYSTEM.length + JSON.stringify(TOOLS).length + history.reduce((n, m) => n + m.content.length, 0), prices);
+  let reservedMicros = 0;
+  try {
+    const budget = await reserveModelBudget(reserveUsd);
+    if (!budget.ok) return json({ reply: RATE_LIMIT_REPLY, products: [] }, 429);
+    reservedMicros = budget.reservedMicros;
+    const { spent, ...publicReply } = await claudeReply(history);
+    await releaseModelBudget(reservedMicros, spent);
+    return json({ ...publicReply, mode: "ai" });
+  } catch (err) {
+    if (reservedMicros) {
+      try {
+        await releaseModelBudget(reservedMicros, null);
+      } catch (refundErr) {
+        console.error("chat budget refund failed", refundErr instanceof Error ? refundErr.message : "error");
+      }
     }
+    if (err instanceof Anthropic.APIError) console.error("Claude API error", err.status, err.message);
+    else console.error(err instanceof Error ? err.message : "chat error");
+    return json({ ...localReply(history), mode: "local" });
   }
-  return NextResponse.json({ ...localReply(history), mode: "local" });
 }

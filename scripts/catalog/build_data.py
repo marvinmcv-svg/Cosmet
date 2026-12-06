@@ -61,6 +61,9 @@ for i,p in enumerate(L['all']):
     out.append(item)
 json.dump(out,open(f'{OUT}/products.json','w'),ensure_ascii=False,separators=(',',':'))
 print('products',len(out),'with desc',sum(1 for x in out if x.get('desc')),'with option',sum(1 for x in out if x.get('option')))
+slugs=sorted({x['brandSlug'] for x in out})
+json.dump(slugs,open(f'{OUT}/brand-slugs.json','w'),ensure_ascii=False)
+print('brand slugs',len(slugs))
 
 # Home sections from original homepage order
 h=open(f'{RAW}/home.html').read()

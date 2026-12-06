@@ -118,7 +118,7 @@ export default function ProductDetail({ p, chips = [] }: { p: Product; chips?: {
           {chips.length > 0 && (
             <div className="pd-in mt-6 flex flex-wrap gap-2">
               {chips.map((c) => (
-                <Link key={c.href} href={c.href} title={c.group} className="rounded-full border border-black/10 px-3 py-1 text-[12.5px] text-smoke transition hover:border-ink hover:text-ink">
+                <Link key={c.href} href={c.href} prefetch={false} rel="nofollow" title={c.group} className="rounded-full border border-black/10 px-3 py-1 text-[12.5px] text-smoke transition hover:border-ink hover:text-ink">
                   {c.label}
                 </Link>
               ))}

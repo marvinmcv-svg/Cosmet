@@ -5,6 +5,7 @@ import { SplitReveal } from "./Motion";
 import { search, summary, facetCounts, type Query } from "@/lib/catalog";
 import { FACETS } from "@/lib/facets";
 import { GROUPS, ALL_CATEGORIES } from "@/lib/taxonomy";
+import { canonicalShopPath, noFollowLink } from "@/lib/crawl-guard";
 
 const PER_PAGE = 36;
 const PRICE_BANDS = [
@@ -29,7 +30,7 @@ export default function ShopView({ cat, params, title, subtitle, basePath, compa
     facets: Object.fromEntries(FACETS.filter((f) => params[f.key]).map((f) => [f.key, params[f.key]!])),
   };
   const all = search(query);
-  const page = Math.max(1, Number(params.pagina ?? 1));
+  const page = Math.min(10, Math.max(1, Number(params.pagina ?? 1)) || 1);
   const items = all.slice(0, page * PER_PAGE).map(summary);
 
   // facets computed without the brand filter so you can switch brands
@@ -43,13 +44,7 @@ export default function ShopView({ cat, params, title, subtitle, basePath, compa
   const facets = facetCounts(all);
   const active = FACETS.flatMap((f) => (params[f.key] ? [{ key: f.key, label: f.values.find((v) => v.slug === params[f.key])?.label ?? params[f.key]! }] : []));
 
-  const href = (patch: Partial<ShopParams>) => {
-    const sp = new URLSearchParams();
-    const merged = { ...params, pagina: undefined, ...patch };
-    Object.entries(merged).forEach(([k, v]) => v && sp.set(k, String(v)));
-    const s = sp.toString();
-    return `${basePath}${s ? `?${s}` : ""}`;
-  };
+  const href = (patch: Partial<ShopParams>) => canonicalShopPath(basePath, { ...params, pagina: undefined, ...patch });
 
   const filters = (
     <>
@@ -60,7 +55,7 @@ export default function ShopView({ cat, params, title, subtitle, basePath, compa
                   const on = params.min === String(b.min) && params.max === String(b.max);
                   return (
                     <li key={b.label}>
-                      <Link href={on ? href({ min: undefined, max: undefined }) : href({ min: String(b.min), max: String(b.max) })} className={on ? "font-semibold" : "text-smoke hover:text-ink"}>
+                      <Link {...noFollowLink} href={on ? href({ min: undefined, max: undefined }) : href({ min: String(b.min), max: String(b.max) })} className={on ? "font-semibold" : "text-smoke hover:text-ink"}>
                         {on ? "✓ " : ""}
                         {b.label}
                       </Link>
@@ -70,7 +65,7 @@ export default function ShopView({ cat, params, title, subtitle, basePath, compa
               </ul>
             </div>
             <div>
-              <Link href={href({ ofertas: params.ofertas === "1" ? undefined : "1" })} className="flex items-center gap-3">
+              <Link prefetch={false} rel="nofollow" href={href({ ofertas: params.ofertas === "1" ? undefined : "1" })} className="flex items-center gap-3">
                 <span className={`relative h-6 w-10 rounded-full transition ${params.ofertas === "1" ? "bg-ink" : "bg-fog"}`}>
                   <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${params.ofertas === "1" ? "left-[18px]" : "left-0.5"}`} />
                 </span>
@@ -85,7 +80,7 @@ export default function ShopView({ cat, params, title, subtitle, basePath, compa
                     const on = params[f.key] === v.slug;
                     return (
                       <li key={v.slug}>
-                        <Link href={href({ [f.key]: on ? undefined : v.slug })} className={`flex justify-between ${on ? "font-semibold" : "text-smoke hover:text-ink"}`}>
+                        <Link prefetch={false} rel="nofollow" href={href({ [f.key]: on ? undefined : v.slug })} className={`flex justify-between ${on ? "font-semibold" : "text-smoke hover:text-ink"}`}>
                           <span>
                             {on ? "✓ " : ""}
                             {v.label}
@@ -103,14 +98,14 @@ export default function ShopView({ cat, params, title, subtitle, basePath, compa
               <ul className="space-y-2">
                 {params.marca && (
                   <li>
-                    <Link href={href({ marca: undefined })} className="font-semibold">
+                    <Link prefetch={false} rel="nofollow" href={href({ marca: undefined })} className="font-semibold">
                       × Quitar marca
                     </Link>
                   </li>
                 )}
                 {brands.map(([slug, b]) => (
                   <li key={slug}>
-                    <Link href={href({ marca: params.marca === slug ? undefined : slug })} className={`flex justify-between ${params.marca === slug ? "font-semibold" : "text-smoke hover:text-ink"}`}>
+                    <Link prefetch={false} rel="nofollow" href={href({ marca: params.marca === slug ? undefined : slug })} className={`flex justify-between ${params.marca === slug ? "font-semibold" : "text-smoke hover:text-ink"}`}>
                       <span>{b.name}</span>
                       <span className="text-[12px] opacity-60">{b.n}</span>
                     </Link>
@@ -133,8 +128,10 @@ export default function ShopView({ cat, params, title, subtitle, basePath, compa
         <div className="no-scrollbar -mx-6 mt-10 flex gap-2 overflow-x-auto px-6">
           {(group ? [{ slug: group.slug, name: `Todo ${group.name}` }, ...group.children] : GROUPS.map((g) => ({ slug: g.slug, name: g.name }))).map((c) => (
             <Link
+              prefetch={false}
               key={c.slug}
-              href={`/tienda/${c.slug}${params.marca ? `?marca=${params.marca}` : ""}`}
+              rel={params.marca ? "nofollow" : undefined}
+              href={params.marca ? canonicalShopPath(`/tienda/${c.slug}`, { marca: params.marca }) : `/tienda/${c.slug}`}
               className={`shrink-0 rounded-full px-5 py-2.5 text-[14px] transition ${cat === c.slug ? "bg-ink text-white" : "bg-mist hover:bg-fog"}`}
             >
               {c.name}
@@ -154,7 +151,7 @@ export default function ShopView({ cat, params, title, subtitle, basePath, compa
             {active.length > 0 && (
               <div className="mb-6 flex flex-wrap gap-2">
                 {active.map((a) => (
-                  <Link key={a.key} href={href({ [a.key]: undefined })} className="rounded-full bg-ink px-4 py-1.5 text-[13px] text-white">
+                  <Link {...noFollowLink} key={a.key} href={href({ [a.key]: undefined })} className="rounded-full bg-ink px-4 py-1.5 text-[13px] text-white">
                     {a.label} ×
                   </Link>
                 ))}
@@ -181,9 +178,9 @@ export default function ShopView({ cat, params, title, subtitle, basePath, compa
                 ))}
               </div>
             )}
-            {items.length < all.length && (
+            {items.length < all.length && page < 10 && (
               <div className="mt-16 text-center">
-                <Link href={href({ pagina: String(page + 1) })} scroll={false} className="btn btn-ghost">
+                <Link prefetch={false} rel="nofollow" href={href({ pagina: String(page + 1) })} scroll={false} className="btn btn-ghost">
                   Mostrar más ({all.length - items.length})
                 </Link>
               </div>

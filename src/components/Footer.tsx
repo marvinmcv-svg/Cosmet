@@ -59,7 +59,7 @@ export default function Footer() {
               <ul className="space-y-2.5">
                 {c.links.map(([l, h]) => (
                   <li key={l}>
-                    <Link href={h} className="hover:text-graphite hover:underline">
+                    <Link href={h} prefetch={false} rel={h.includes("?") ? "nofollow" : undefined} className="hover:text-graphite hover:underline">
                       {l}
                     </Link>
                   </li>

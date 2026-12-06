@@ -66,7 +66,7 @@ export default function CartDrawer() {
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col">
                     <p className="text-[11px] uppercase tracking-[0.14em] text-smoke">{l.brand}</p>
-                    <Link href={`/producto/${l.slug}`} onClick={() => setOpen(false)} className="truncate font-medium hover:underline">
+                    <Link href={`/producto/${l.slug}`} prefetch={false} onClick={() => setOpen(false)} className="truncate font-medium hover:underline">
                       {l.name}
                     </Link>
                     {l.variant && <p className="text-[13px] text-smoke">{l.variant}</p>}

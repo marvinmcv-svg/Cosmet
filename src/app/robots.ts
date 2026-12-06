@@ -5,7 +5,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       // AI training/scraping crawlers: no value for a store, lots of traffic.
       {
-        userAgent: ["GPTBot", "ClaudeBot", "anthropic-ai", "CCBot", "Bytespider", "Amazonbot", "meta-externalagent", "PerplexityBot", "Google-Extended", "Applebot-Extended", "DataForSeoBot", "AhrefsBot", "SemrushBot", "MJ12bot", "PetalBot"],
+        userAgent: ["GPTBot", "ChatGPT-User", "ClaudeBot", "anthropic-ai", "CCBot", "Bytespider", "Amazonbot", "meta-externalagent", "PerplexityBot", "Google-Extended", "Applebot-Extended", "DataForSeoBot", "AhrefsBot", "SemrushBot", "MJ12bot", "PetalBot", "Diffbot", "ImagesiftBot", "TikTokSpider"],
         disallow: "/",
       },
       // Everyone else: crawl real pages, but not the endless filter/sort/page

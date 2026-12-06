@@ -83,7 +83,7 @@ export default function Hero() {
             <span className="serif-italic font-normal">Crush Absolu</span>
           </p>
           <div className="mt-6 flex justify-center gap-3 md:justify-end">
-            <Link href="/tienda?q=crush+absolu" className="btn btn-light">
+            <Link href="/tienda?q=crush+absolu" prefetch={false} rel="nofollow" className="btn btn-light">
               Descubrir
             </Link>
             <Link href="/marcas/chanel" className="btn btn-ghost text-white">

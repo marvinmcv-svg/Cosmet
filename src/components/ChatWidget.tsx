@@ -115,7 +115,7 @@ export default function ChatWidget() {
                 <div className="no-scrollbar -mx-4 mt-3 flex snap-x gap-3 overflow-x-auto px-4 pb-1">
                   {m.products.map((p) => (
                     <div key={p.slug} className="w-[150px] shrink-0 snap-start overflow-hidden rounded-2xl bg-white shadow-sm">
-                      <Link href={`/producto/${p.slug}`} className="block aspect-square bg-white p-3">
+                      <Link href={`/producto/${p.slug}`} prefetch={false} className="block aspect-square bg-white p-3">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={p.img} alt={p.name} className="h-full w-full object-contain" loading="lazy" />
                       </Link>

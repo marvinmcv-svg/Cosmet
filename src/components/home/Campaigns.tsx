@@ -51,6 +51,8 @@ export default function Campaigns({ items }: { items: Campaign[] }) {
           <div className="camp-inner mx-auto grid w-full max-w-[1300px] origin-top items-center gap-8 px-6 will-change-transform md:grid-cols-2 md:gap-16">
             <Link
               href={c.href}
+              prefetch={false}
+              rel={c.href.includes("?") ? "nofollow" : undefined}
               className={`relative mx-auto block aspect-[3/4] h-[52svh] overflow-hidden rounded-[32px] bg-black shadow-[0_40px_120px_rgba(0,0,0,.6)] md:h-[78svh] ${i % 2 ? "md:order-2" : ""}`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -63,7 +65,7 @@ export default function Campaigns({ items }: { items: Campaign[] }) {
               {c.products.length > 0 && (
                 <div className="mt-8 flex gap-3 max-md:hidden">
                   {c.products.slice(0, 3).map((p) => (
-                    <Link key={p.slug} href={`/producto/${p.slug}`} className="group w-32 rounded-2xl bg-white/[0.06] p-3 transition hover:bg-white/[0.12]">
+                    <Link key={p.slug} href={`/producto/${p.slug}`} prefetch={false} className="group w-32 rounded-2xl bg-white/[0.06] p-3 transition hover:bg-white/[0.12]">
                       <span className="block aspect-square overflow-hidden rounded-xl bg-white p-2">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={p.img} alt={p.name} className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-110" loading="lazy" />
@@ -75,7 +77,7 @@ export default function Campaigns({ items }: { items: Campaign[] }) {
                 </div>
               )}
               <div className="mt-8">
-                <Link href={c.href} className="btn btn-light">
+                <Link href={c.href} prefetch={false} rel={c.href.includes("?") ? "nofollow" : undefined} className="btn btn-light">
                   Descubrir
                 </Link>
               </div>

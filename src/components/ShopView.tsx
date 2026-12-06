@@ -5,6 +5,7 @@ import { SplitReveal } from "./Motion";
 import { search, summary, facetCounts, type Query } from "@/lib/catalog";
 import { FACETS } from "@/lib/facets";
 import { GROUPS, ALL_CATEGORIES } from "@/lib/taxonomy";
+import { canonicalShopPath, noFollowLink } from "@/lib/crawl-guard";
 
 const PER_PAGE = 36;
 const PRICE_BANDS = [
@@ -43,13 +44,7 @@ export default function ShopView({ cat, params, title, subtitle, basePath, compa
   const facets = facetCounts(all);
   const active = FACETS.flatMap((f) => (params[f.key] ? [{ key: f.key, label: f.values.find((v) => v.slug === params[f.key])?.label ?? params[f.key]! }] : []));
 
-  const href = (patch: Partial<ShopParams>) => {
-    const sp = new URLSearchParams();
-    const merged = { ...params, pagina: undefined, ...patch };
-    Object.entries(merged).forEach(([k, v]) => v && sp.set(k, String(v)));
-    const s = sp.toString();
-    return `${basePath}${s ? `?${s}` : ""}`;
-  };
+  const href = (patch: Partial<ShopParams>) => canonicalShopPath(basePath, { ...params, pagina: undefined, ...patch });
 
   const filters = (
     <>
@@ -60,7 +55,7 @@ export default function ShopView({ cat, params, title, subtitle, basePath, compa
                   const on = params.min === String(b.min) && params.max === String(b.max);
                   return (
                     <li key={b.label}>
-                      <Link href={on ? href({ min: undefined, max: undefined }) : href({ min: String(b.min), max: String(b.max) })} className={on ? "font-semibold" : "text-smoke hover:text-ink"}>
+                      <Link {...noFollowLink} href={on ? href({ min: undefined, max: undefined }) : href({ min: String(b.min), max: String(b.max) })} className={on ? "font-semibold" : "text-smoke hover:text-ink"}>
                         {on ? "✓ " : ""}
                         {b.label}
                       </Link>
@@ -135,7 +130,8 @@ export default function ShopView({ cat, params, title, subtitle, basePath, compa
             <Link
               prefetch={false}
               key={c.slug}
-              href={`/tienda/${c.slug}${params.marca ? `?marca=${params.marca}` : ""}`}
+              rel={params.marca ? "nofollow" : undefined}
+              href={params.marca ? canonicalShopPath(`/tienda/${c.slug}`, { marca: params.marca }) : `/tienda/${c.slug}`}
               className={`shrink-0 rounded-full px-5 py-2.5 text-[14px] transition ${cat === c.slug ? "bg-ink text-white" : "bg-mist hover:bg-fog"}`}
             >
               {c.name}
@@ -155,7 +151,7 @@ export default function ShopView({ cat, params, title, subtitle, basePath, compa
             {active.length > 0 && (
               <div className="mb-6 flex flex-wrap gap-2">
                 {active.map((a) => (
-                  <Link key={a.key} href={href({ [a.key]: undefined })} className="rounded-full bg-ink px-4 py-1.5 text-[13px] text-white">
+                  <Link {...noFollowLink} key={a.key} href={href({ [a.key]: undefined })} className="rounded-full bg-ink px-4 py-1.5 text-[13px] text-white">
                     {a.label} ×
                   </Link>
                 ))}

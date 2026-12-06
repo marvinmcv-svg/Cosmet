@@ -12,7 +12,7 @@ export default function ProductCard({ p, priority = false, tone = "mist" }: { p:
   return (
     <div className="group relative">
       <Tilt className={`rounded-[22px] ${tone === "mist" ? "bg-mist" : "bg-white"} overflow-hidden`} max={7}>
-        <Link href={`/producto/${p.slug}`} className="block aspect-[4/5] p-6" aria-label={`${p.brand} ${p.name}`}>
+        <Link href={`/producto/${p.slug}`} prefetch={false} className="block aspect-[4/5] p-6" aria-label={`${p.brand} ${p.name}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={p.img}

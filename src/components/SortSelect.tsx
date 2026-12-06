@@ -1,5 +1,6 @@
 "use client";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { canonicalShopPath, rawFromSearchParams } from "@/lib/crawl-guard";
 
 export default function SortSelect({ value }: { value: string }) {
   const router = useRouter();
@@ -11,11 +12,11 @@ export default function SortSelect({ value }: { value: string }) {
       <select
         value={value}
         onChange={(e) => {
-          const next = new URLSearchParams(sp.toString());
-          if (e.target.value) next.set("orden", e.target.value);
-          else next.delete("orden");
-          next.delete("pagina");
-          router.push(`${pathname}?${next.toString()}`, { scroll: false });
+          const raw = rawFromSearchParams(sp);
+          if (e.target.value) raw.orden = e.target.value;
+          else delete raw.orden;
+          delete raw.pagina;
+          router.push(canonicalShopPath(pathname, raw), { scroll: false });
         }}
         className="rounded-full bg-mist px-4 py-2 outline-none"
       >
